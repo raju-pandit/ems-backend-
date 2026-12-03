@@ -35,7 +35,7 @@ app.use(
       const normalizedOrigin = origin.trim().replace(/\/+$/, '');
       const allowedOrigins = parseAllowedOrigins();
 
-      if (allowedOrigins.includes(normalizedOrigin)) {
+      if (allowedOrigins.includes('*') || allowedOrigins.includes(normalizedOrigin)) {
         return callback(null, true);
       }
 
