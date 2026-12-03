@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import cors from 'cors';
 import mongoose from 'mongoose';
 import connectDB from './config/db.js';
+import authRoutes from './routes/authRoutes.js';
 import employeeRoutes from './routes/employeeRoutes.js';
 import { ApiError, errorHandler, notFound } from './middleware/errorMiddleware.js';
 
@@ -58,6 +59,7 @@ app.get('/health', (_req, res) => {
   });
 });
 
+app.use('/api/auth', authRoutes);
 app.use('/api/employees', employeeRoutes);
 
 app.use(notFound);
