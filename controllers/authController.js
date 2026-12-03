@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import User from '../models/User.js';
 import { ApiError } from '../middleware/errorMiddleware.js';
@@ -8,26 +9,20 @@ const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7;
 const getTokenSecret = () =>
   process.env.JWT_SECRET || process.env.AUTH_SECRET || 'bmdu-people-auth-secret-2026';
 
+const BCRYPT_SALT_ROUNDS = 10;
+
 const getDefaultAdmin = () => ({
   name: 'Admin User',
-  email: (process.env.ADMIN_EMAIL || 'admin@bmdudigital.com').trim().toLowerCase(),
-  password: process.env.ADMIN_PASSWORD || 'bmdu-admin-2026',
+  email: (process.env.ADMIN_EMAIL || 'bmdu@gmail.com').trim().toLowerCase(),
+  password: process.env.ADMIN_PASSWORD || 'bmduadmin',
   role: 'Admin',
 });
 
-const hashPassword = (password) => {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `${salt}:${derived}`;
-};
+const hashPassword = async (password) => bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
 
-const verifyPassword = (password, storedHash) => {
-  const [salt, keyHex] = String(storedHash || '').split(':');
-  if (!salt || !keyHex) return false;
-  const expected = Buffer.from(keyHex, 'hex');
-  const actual = crypto.scryptSync(password, salt, 64);
-  if (expected.length !== actual.length) return false;
-  return crypto.timingSafeEqual(expected, actual);
+const verifyPassword = async (password, storedHash) => {
+  if (!storedHash || !String(storedHash).startsWith('$2')) return false;
+  return bcrypt.compare(password, storedHash);
 };
 
 const toBase64Url = (input) =>
@@ -131,12 +126,12 @@ export const loginUser = async (req, res, next) => {
       user = await User.create({
         name: defaultAdmin.name,
         email: defaultAdmin.email,
-        passwordHash: hashPassword(defaultAdmin.password),
+        passwordHash: await hashPassword(defaultAdmin.password),
         role: defaultAdmin.role,
       });
     }
 
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    if (!user || !(await verifyPassword(password, user.passwordHash))) {
       return next(new ApiError(401, 'Invalid email or password.'));
     }
 
@@ -171,7 +166,7 @@ export const registerUser = async (req, res, next) => {
     const created = await User.create({
       name,
       email,
-      passwordHash: hashPassword(password),
+      passwordHash: await hashPassword(password),
       role: 'Admin',
     });
 
